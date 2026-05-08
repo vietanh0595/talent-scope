@@ -1,0 +1,1 @@
+"""TalentScope FastAPI application package."""

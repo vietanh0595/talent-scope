@@ -1,0 +1,353 @@
+<div class="auth-screen" *ngIf="!isAuthenticated; else appShell">
+  <section class="auth-panel">
+    <div class="brand">
+      <div class="brand-mark">TS</div>
+      <div>
+        <strong>TalentScope</strong>
+        <span>Resume intelligence</span>
+      </div>
+    </div>
+
+    <div>
+      <h1>Recruiter resume search</h1>
+      <p>Sign in to upload resumes, index them with OpenAI embeddings, and search the collection with natural-language job requirements.</p>
+    </div>
+
+    <form class="auth-form" (ngSubmit)="authenticate()">
+      <label>
+        Email
+        <input type="email" [(ngModel)]="email" name="email" autocomplete="email" required>
+      </label>
+      <label>
+        Password
+        <input type="password" [(ngModel)]="password" name="password" autocomplete="current-password" required minlength="8">
+      </label>
+      <button class="primary-button" type="submit" [disabled]="busy()">
+        {{ authMode === 'login' ? 'Sign in' : 'Create account' }}
+      </button>
+    </form>
+
+    <button class="text-button" type="button" (click)="authMode = authMode === 'login' ? 'register' : 'login'">
+      {{ authMode === 'login' ? 'Need an account? Register' : 'Already registered? Sign in' }}
+    </button>
+
+    <p class="error" *ngIf="error()">{{ error() }}</p>
+  </section>
+</div>
+
+<ng-template #appShell>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">TS</div>
+        <div>
+          <strong>TalentScope</strong>
+          <span>Resume intelligence</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation">
+        <button class="nav-button" [class.active]="activeView() === 'search'" type="button" (click)="setView('search')">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          </span>
+          Search
+        </button>
+        <button class="nav-button" [class.active]="activeView() === 'uploads'" type="button" (click)="setView('uploads')">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4"></path><path d="m7 9 5-5 5 5"></path><path d="M5 20h14"></path></svg>
+          </span>
+          Uploads
+        </button>
+        <button class="nav-button" [class.active]="activeView() === 'resumes'" type="button" (click)="setView('resumes')">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path><path d="M14 2v5h5"></path><path d="M9 13h6"></path><path d="M9 17h4"></path></svg>
+          </span>
+          Resumes
+        </button>
+        <button class="nav-button" [class.active]="activeView() === 'chats'" type="button" (click)="setView('chats')">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg>
+          </span>
+          Chats
+        </button>
+      </nav>
+
+      <div class="sidebar-card">
+        <h3>Index health</h3>
+        <p>{{ indexedCount() }} indexed resumes. {{ failedCount() }} failed uploads.</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="session-title">
+          <h1>{{ pageTitle }}</h1>
+          <p>{{ pageSubtitle }}</p>
+        </div>
+        <div class="top-actions">
+          <span class="status-pill"><span class="status-dot"></span> OpenAI + Chroma</span>
+          <span class="user-pill"><span class="avatar">{{ user()?.email?.slice(0, 2)?.toUpperCase() }}</span> {{ user()?.email }}</span>
+          <button class="secondary-button" type="button" (click)="logout()">Sign out</button>
+        </div>
+      </header>
+
+      <div class="banner error" *ngIf="error()">{{ error() }}</div>
+      <div class="banner notice" *ngIf="notice()">{{ notice() }}</div>
+
+      <section class="workspace" *ngIf="activeView() === 'search'">
+        <div class="content-area">
+          <section class="panel search-panel">
+            <div class="field-label">
+              <span>Job prompt, skills, or JD</span>
+              <span>Multilingual retrieval enabled</span>
+            </div>
+            <textarea [(ngModel)]="query" name="query"></textarea>
+            <div class="filters">
+              <label class="filter-control">
+                <span>Top results</span>
+                <select [(ngModel)]="topK" name="topK">
+                  <option [ngValue]="5">5 candidates</option>
+                  <option [ngValue]="10">10 candidates</option>
+                  <option [ngValue]="15">15 candidates</option>
+                </select>
+              </label>
+              <label class="filter-control">
+                <span>Minimum score</span>
+                <select [(ngModel)]="minScore" name="minScore">
+                  <option [ngValue]="0">Any score</option>
+                  <option [ngValue]="60">60%+</option>
+                  <option [ngValue]="75">75%+</option>
+                  <option [ngValue]="85">85%+</option>
+                </select>
+              </label>
+              <button class="primary-button" type="button" (click)="runSearch()" [disabled]="busy()">
+                <span class="icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                </span>
+                Search
+              </button>
+            </div>
+          </section>
+
+          <section class="panel results-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Ranked resume matches</h2>
+                <p>{{ results().length ? 'Current results from ChromaDB similarity search.' : 'Upload resumes, then run a search.' }}</p>
+              </div>
+              <button class="secondary-button" type="button" (click)="runSearch()" [disabled]="busy()">Rerank</button>
+            </div>
+
+            <div class="empty-state" *ngIf="!results().length">
+              <strong>No search results yet</strong>
+              <p>Upload text-based PDF/DOCX resumes and search with a role prompt.</p>
+              <button class="secondary-button" type="button" (click)="setView('uploads')">Go to uploads</button>
+            </div>
+
+            <div class="result-list" *ngIf="results().length">
+              <button class="candidate" type="button" *ngFor="let result of results(); let index = index" [class.active]="selectedResult()?.resume_id === result.resume_id" (click)="selectResult(result)">
+                <div class="rank">{{ index + 1 }}</div>
+                <div class="candidate-main">
+                  <div class="candidate-title">
+                    <strong>{{ result.candidate_name }}</strong>
+                    <span class="small-pill">{{ result.years_experience || 'Experience not extracted' }}</span>
+                  </div>
+                  <p class="role-line">{{ result.role }} - {{ result.language || 'unknown language' }}</p>
+                  <div class="tags">
+                    <span class="tag" [class.must]="skillIndex < 3" *ngFor="let skill of result.skills.slice(0, 8); let skillIndex = index">{{ skill }}</span>
+                  </div>
+                  <p class="evidence">{{ result.match_reasons[0] }}</p>
+                </div>
+                <div class="candidate-score">
+                  <div>
+                    <div class="score">{{ result.score }}%</div>
+                    <div class="score-label">match</div>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <aside class="panel chat-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Chat over results</h2>
+              <p>Answers use the latest search session.</p>
+            </div>
+          </div>
+          <div class="chat-context">
+            <span class="small-pill" *ngFor="let result of results().slice(0, 4)">{{ result.candidate_name }} {{ result.score }}%</span>
+            <span class="small-pill" *ngIf="!results().length">No active result set</span>
+          </div>
+          <div class="messages">
+            <div class="message" [class.user]="message.role === 'user'" [class.assistant]="message.role === 'assistant'" *ngFor="let message of messages()">
+              <div class="bubble" [innerHTML]="formatMessageContent(message)"></div>
+              <div class="citations" *ngIf="message.citations.length">
+                <button class="citation" type="button" *ngFor="let citation of message.citations" (click)="resultFromCitation(citation) && selectResult(resultFromCitation(citation)!)">{{ citation.candidate_name }}</button>
+              </div>
+            </div>
+            <div class="message assistant typing-message" *ngIf="chatBusy()">
+              <div class="bubble typing-bubble" aria-live="polite" aria-label="Assistant is responding">
+                <span>Thinking</span>
+                <span class="typing-dots" aria-hidden="true">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <form class="chat-input" (ngSubmit)="sendChat()">
+            <input type="text" [(ngModel)]="chatInput" name="chatInput" placeholder="Ask about the shortlisted resumes" [disabled]="chatBusy()">
+            <button class="primary-button" type="submit" [disabled]="chatBusy()">{{ chatBusy() ? 'Sending' : 'Send' }}</button>
+          </form>
+        </aside>
+      </section>
+
+      <section class="workspace detail-workspace" *ngIf="activeView() === 'uploads'">
+        <section class="panel upload-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Upload resumes</h2>
+              <p>Files are retained on disk and linked from Chroma vector metadata.</p>
+            </div>
+          </div>
+          <div class="upload-zone">
+            <input id="resumeFiles" type="file" multiple accept=".pdf,.docx" (change)="onFilesSelected($event)">
+            <label for="resumeFiles">
+              <strong>Choose PDF/DOCX resumes</strong>
+              <span>{{ selectedFiles.length ? selectedFiles.length + ' file(s) selected' : 'Text-based resumes only. OCR is out of scope for v1.' }}</span>
+            </label>
+          </div>
+          <button class="primary-button" type="button" (click)="uploadSelectedFiles()" [disabled]="uploadBusy()">Upload and index</button>
+        </section>
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Recent uploads</h2>
+              <p>{{ resumes().length }} total resume records.</p>
+            </div>
+          </div>
+          <div class="resume-row" *ngFor="let resume of resumes().slice(0, 8)">
+            <div>
+              <strong>{{ resume.candidate_name || resume.original_filename }}</strong>
+              <p>{{ resume.status }} - {{ resume.language || 'unknown language' }}</p>
+            </div>
+            <span class="status-chip" [class.failed]="resume.status === 'failed'">{{ resume.status }}</span>
+          </div>
+        </section>
+      </section>
+
+      <section class="workspace detail-workspace" *ngIf="activeView() === 'resumes'">
+        <section class="panel library-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Resume library</h2>
+              <p>Indexed profiles and retained original files.</p>
+            </div>
+            <button class="secondary-button" type="button" (click)="loadResumes()">Refresh</button>
+          </div>
+          <div class="resume-row" *ngFor="let resume of resumes()">
+            <div>
+              <strong>{{ resume.candidate_name || resume.original_filename }}</strong>
+              <p>{{ resume.summary || resume.error_message || 'Profile metadata will appear after indexing.' }}</p>
+              <div class="tags">
+                <span class="tag" *ngFor="let skill of resume.skills.slice(0, 8)">{{ skill }}</span>
+              </div>
+            </div>
+            <div class="resume-actions">
+              <span class="status-chip" [class.failed]="resume.status === 'failed'">{{ resume.status }}</span>
+              <button
+                class="secondary-button"
+                type="button"
+                [disabled]="reprocessingResumeId() !== null || resume.status === 'processing'"
+                (click)="reprocessResume(resume)"
+              >
+                {{ reprocessingResumeId() === resume.id ? 'Reprocessing' : 'Reprocess AI' }}
+              </button>
+              <button class="secondary-button" type="button" [disabled]="resume.status !== 'indexed'" (click)="openResumeFile(resume.file_url)">Open file</button>
+            </div>
+          </div>
+          <div class="empty-state" *ngIf="!resumes().length">
+            <strong>No resumes uploaded</strong>
+            <p>Start with the upload screen to create searchable vectors.</p>
+          </div>
+        </section>
+      </section>
+
+      <section class="workspace detail-workspace" *ngIf="activeView() === 'chats'">
+        <section class="panel upload-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Current chat</h2>
+              <p>Saved chat listing will come after the first full MVP slice.</p>
+            </div>
+          </div>
+          <div class="messages expanded">
+            <div class="message" [class.user]="message.role === 'user'" [class.assistant]="message.role === 'assistant'" *ngFor="let message of messages()">
+              <div class="bubble" [innerHTML]="formatMessageContent(message)"></div>
+            </div>
+            <div class="message assistant typing-message" *ngIf="chatBusy()">
+              <div class="bubble typing-bubble">
+                <span>Thinking</span>
+                <span class="typing-dots" aria-hidden="true">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <aside class="drawer" [class.open]="selectedResult()">
+        <ng-container *ngIf="selectedResult() as result">
+          <div class="drawer-header">
+            <div class="drawer-title-row">
+              <div>
+                <h2>{{ result.candidate_name }}</h2>
+                <p>{{ result.role }}</p>
+              </div>
+              <button class="icon-button" type="button" (click)="selectedResult.set(null)" aria-label="Close candidate detail">
+                <span class="icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                </span>
+              </button>
+            </div>
+            <div class="tags">
+              <span class="tag must" *ngFor="let skill of result.skills.slice(0, 8)">{{ skill }}</span>
+            </div>
+          </div>
+          <div class="drawer-body">
+            <section class="section">
+              <h3>Core profile</h3>
+              <div class="profile-grid">
+                <div class="metric"><span>Score</span><strong>{{ result.score }}%</strong></div>
+                <div class="metric"><span>Language</span><strong>{{ result.language || 'unknown' }}</strong></div>
+                <div class="metric"><span>Experience</span><strong>{{ result.years_experience || 'not extracted' }}</strong></div>
+                <div class="metric"><span>Education</span><strong>{{ result.education || 'not extracted' }}</strong></div>
+                <div class="metric wide"><span>File pointer</span><strong>{{ result.file_name }}</strong></div>
+              </div>
+            </section>
+            <section class="section">
+              <h3>Match reasons</h3>
+              <ul class="reason-list">
+                <li *ngFor="let reason of result.match_reasons">{{ reason }}</li>
+              </ul>
+            </section>
+            <section class="section">
+              <h3>Source snippets</h3>
+              <ul class="snippet-list">
+                <li *ngFor="let snippet of result.snippets">{{ snippet }}</li>
+              </ul>
+            </section>
+            <button class="secondary-button" type="button" (click)="openResumeFile(result.file_url)">Open original resume file</button>
+          </div>
+        </ng-container>
+      </aside>
+    </main>
+  </div>
+</ng-template>

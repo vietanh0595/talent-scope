@@ -1,0 +1,1443 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TalentScope Resume Search Prototype</title>
+  <style>
+    :root {
+      --bg: #f5f7f8;
+      --panel: #ffffff;
+      --panel-muted: #f0f5f4;
+      --line: #dce4e2;
+      --text: #18211f;
+      --muted: #65736f;
+      --soft: #7e8e89;
+      --teal: #0f8a7a;
+      --teal-dark: #0b685d;
+      --teal-soft: #e3f4f1;
+      --amber: #b46a16;
+      --amber-soft: #fff1d9;
+      --red: #b94141;
+      --red-soft: #fde8e8;
+      --green: #23764f;
+      --green-soft: #e6f5ed;
+      --ink: #26302d;
+      --shadow: 0 18px 60px rgba(16, 36, 31, 0.14);
+      --radius: 8px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        linear-gradient(180deg, rgba(245, 247, 248, 0.98), rgba(245, 247, 248, 1)),
+        radial-gradient(circle at top left, rgba(15, 138, 122, 0.08), transparent 36rem);
+    }
+
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 244px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: #fcfdfd;
+      border-right: 1px solid var(--line);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 4px 10px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: white;
+      background: linear-gradient(135deg, #0f8a7a, #426b9a);
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .brand strong {
+      display: block;
+      font-size: 15px;
+      line-height: 1.1;
+    }
+
+    .brand span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 3px;
+    }
+
+    .nav {
+      display: grid;
+      gap: 6px;
+    }
+
+    .nav-button {
+      width: 100%;
+      height: 42px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 11px;
+      color: var(--ink);
+      background: transparent;
+      text-align: left;
+    }
+
+    .nav-button:hover,
+    .nav-button.active {
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+    }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      display: inline-grid;
+      place-items: center;
+      color: currentColor;
+      flex: 0 0 auto;
+    }
+
+    .icon svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      display: block;
+    }
+
+    .sidebar-card {
+      margin-top: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel-muted);
+      padding: 13px;
+    }
+
+    .sidebar-card h3 {
+      margin: 0 0 7px;
+      font-size: 13px;
+    }
+
+    .sidebar-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .main {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .topbar {
+      min-height: 68px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 22px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .session-title {
+      min-width: 0;
+    }
+
+    .session-title h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .session-title p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .status-pill,
+    .user-pill,
+    .small-pill {
+      min-height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      background: white;
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(35, 118, 79, 0.12);
+    }
+
+    .avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #27443e;
+      color: white;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .workspace {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(560px, 1fr) 380px;
+      gap: 18px;
+      padding: 18px;
+    }
+
+    .content-area {
+      min-width: 0;
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 0 rgba(16, 36, 31, 0.03);
+    }
+
+    .search-panel {
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 116px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px 13px;
+      line-height: 1.45;
+      color: var(--text);
+      background: #fbfcfc;
+      outline: none;
+    }
+
+    textarea:focus,
+    input:focus,
+    select:focus {
+      border-color: rgba(15, 138, 122, 0.7);
+      box-shadow: 0 0 0 3px rgba(15, 138, 122, 0.12);
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .filter-control {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .filter-control span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    select,
+    input {
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: white;
+      padding: 0 10px;
+      color: var(--text);
+      min-width: 0;
+      outline: none;
+    }
+
+    .primary-button,
+    .secondary-button,
+    .icon-button {
+      height: 38px;
+      border-radius: var(--radius);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .primary-button {
+      padding: 0 14px;
+      background: var(--teal);
+      color: white;
+      font-weight: 700;
+    }
+
+    .primary-button:hover {
+      background: var(--teal-dark);
+    }
+
+    .secondary-button {
+      border: 1px solid var(--line);
+      background: white;
+      color: var(--ink);
+      padding: 0 12px;
+    }
+
+    .secondary-button:hover,
+    .icon-button:hover {
+      border-color: #b9c8c4;
+      background: #f7faf9;
+    }
+
+    .icon-button {
+      width: 38px;
+      border: 1px solid var(--line);
+      background: white;
+      color: var(--ink);
+    }
+
+    .results-panel {
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0;
+    }
+
+    .panel-header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .result-list {
+      display: grid;
+    }
+
+    .candidate {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 14px;
+      padding: 15px 16px;
+      border-bottom: 1px solid var(--line);
+      background: white;
+      text-align: left;
+      color: inherit;
+    }
+
+    .candidate:last-child {
+      border-bottom: 0;
+    }
+
+    .candidate:hover,
+    .candidate.active {
+      background: #f7fbfa;
+    }
+
+    .rank {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--panel-muted);
+      color: var(--teal-dark);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .candidate-main {
+      min-width: 0;
+    }
+
+    .candidate-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .candidate-title strong {
+      font-size: 15px;
+      line-height: 1.3;
+    }
+
+    .role-line {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+      margin: 0 0 10px;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .tag {
+      min-height: 24px;
+      border-radius: 999px;
+      background: #eef4f3;
+      color: #36504a;
+      padding: 4px 8px;
+      font-size: 12px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .tag.must {
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+    }
+
+    .tag.warn {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .evidence {
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .candidate-score {
+      min-width: 94px;
+      text-align: right;
+      display: grid;
+      align-content: start;
+      gap: 8px;
+    }
+
+    .score {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0;
+      color: var(--teal-dark);
+      line-height: 1;
+    }
+
+    .score-label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .language {
+      justify-self: end;
+      width: fit-content;
+      border-radius: 999px;
+      padding: 4px 8px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .chat-panel {
+      min-width: 0;
+      min-height: calc(100vh - 104px);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      overflow: hidden;
+      position: sticky;
+      top: 86px;
+      align-self: start;
+      max-height: calc(100vh - 104px);
+    }
+
+    .chat-context {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcfc;
+    }
+
+    .messages {
+      min-height: 0;
+      overflow: auto;
+      padding: 15px;
+      display: grid;
+      align-content: start;
+      gap: 12px;
+    }
+
+    .message {
+      display: grid;
+      gap: 7px;
+      max-width: 100%;
+    }
+
+    .message.user {
+      justify-items: end;
+    }
+
+    .bubble {
+      border-radius: 8px;
+      padding: 10px 11px;
+      font-size: 13px;
+      line-height: 1.5;
+      max-width: 100%;
+    }
+
+    .assistant .bubble {
+      background: #f1f5f4;
+      color: var(--ink);
+    }
+
+    .user .bubble {
+      background: var(--teal);
+      color: white;
+    }
+
+    .citations {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .citation {
+      border: 1px solid var(--line);
+      background: white;
+      color: var(--teal-dark);
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .chat-input {
+      border-top: 1px solid var(--line);
+      padding: 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      background: white;
+    }
+
+    .chat-input input {
+      height: 40px;
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 33, 31, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease;
+      z-index: 30;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(520px, 100vw);
+      height: 100vh;
+      background: white;
+      border-left: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      transform: translateX(100%);
+      transition: transform 190ms ease;
+      z-index: 40;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      gap: 12px;
+    }
+
+    .drawer-title-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .drawer h2 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0;
+    }
+
+    .drawer p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .drawer-body {
+      overflow: auto;
+      padding: 18px;
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+
+    .section {
+      display: grid;
+      gap: 10px;
+    }
+
+    .section h3 {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .profile-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 10px;
+      background: #fbfcfc;
+      min-width: 0;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 3px;
+    }
+
+    .metric strong {
+      font-size: 14px;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .reason-list,
+    .snippet-list {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .reason-list li,
+    .snippet-list li {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      background: #fbfcfc;
+    }
+
+    .placeholder {
+      display: none;
+      min-height: calc(100vh - 104px);
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 28px;
+      align-content: start;
+      gap: 16px;
+    }
+
+    .placeholder.active {
+      display: grid;
+    }
+
+    .upload-zone {
+      border: 1px dashed #9fb2ad;
+      border-radius: var(--radius);
+      min-height: 190px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--muted);
+      background: #fbfcfc;
+      padding: 22px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .chat-panel {
+        position: static;
+        min-height: 520px;
+        max-height: none;
+      }
+    }
+
+    @media (max-width: 860px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        padding: 12px;
+      }
+
+      .brand span,
+      .sidebar-card {
+        display: none;
+      }
+
+      .nav {
+        display: flex;
+        overflow-x: auto;
+      }
+
+      .nav-button {
+        width: auto;
+        flex: 0 0 auto;
+      }
+
+      .topbar {
+        position: static;
+        align-items: flex-start;
+      }
+
+      .workspace {
+        padding: 12px;
+      }
+
+      .filters {
+        grid-template-columns: 1fr;
+      }
+
+      .candidate {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+
+      .candidate-score {
+        grid-column: 2;
+        grid-row: 2;
+        justify-content: start;
+        text-align: left;
+        display: flex;
+        align-items: center;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .topbar {
+        display: grid;
+      }
+
+      .top-actions {
+        justify-content: start;
+      }
+
+      .profile-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .candidate {
+        grid-template-columns: 1fr;
+      }
+
+      .rank,
+      .candidate-score {
+        grid-column: auto;
+        grid-row: auto;
+      }
+
+      .candidate-score {
+        justify-content: space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">TS</div>
+        <div>
+          <strong>TalentScope</strong>
+          <span>Resume intelligence</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation">
+        <button class="nav-button active" data-view="search">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          </span>
+          Search
+        </button>
+        <button class="nav-button" data-view="uploads">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4"></path><path d="m7 9 5-5 5 5"></path><path d="M5 20h14"></path></svg>
+          </span>
+          Uploads
+        </button>
+        <button class="nav-button" data-view="resumes">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path><path d="M14 2v5h5"></path><path d="M9 13h6"></path><path d="M9 17h4"></path></svg>
+          </span>
+          Resumes
+        </button>
+        <button class="nav-button" data-view="chats">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg>
+          </span>
+          Chats
+        </button>
+      </nav>
+
+      <div class="sidebar-card">
+        <h3>Index health</h3>
+        <p>842 resumes indexed. 19 multilingual profiles updated in the last sync.</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="session-title">
+          <h1 id="pageTitle">Search workspace</h1>
+          <p id="pageSubtitle">Match a role prompt against the indexed resume collection.</p>
+        </div>
+        <div class="top-actions">
+          <span class="status-pill"><span class="status-dot"></span> ChromaDB connected</span>
+          <span class="user-pill"><span class="avatar">AN</span> An Nguyen</span>
+        </div>
+      </header>
+
+      <section class="workspace" id="searchView">
+        <div class="content-area">
+          <section class="panel search-panel" aria-labelledby="searchHeading">
+            <div class="field-label">
+              <span id="searchHeading">Job prompt, skills, or JD</span>
+              <span id="queryMeta">Multilingual retrieval enabled</span>
+            </div>
+            <textarea id="queryInput">Find senior full-stack engineers with FastAPI, Angular, LangChain or RAG experience. Strong English communication, cloud deployment, and experience building internal AI tools are preferred.</textarea>
+            <div class="filters">
+              <label class="filter-control">
+                <span>Role family</span>
+                <select id="roleFilter">
+                  <option>Engineering</option>
+                  <option>Data and AI</option>
+                  <option>Product</option>
+                  <option>Design</option>
+                </select>
+              </label>
+              <label class="filter-control">
+                <span>Location</span>
+                <select id="locationFilter">
+                  <option>Any location</option>
+                  <option>Vietnam</option>
+                  <option>Singapore</option>
+                  <option>Remote</option>
+                </select>
+              </label>
+              <label class="filter-control">
+                <span>Minimum score</span>
+                <select id="scoreFilter">
+                  <option value="70">70%+</option>
+                  <option value="80">80%+</option>
+                  <option value="90">90%+</option>
+                </select>
+              </label>
+              <button class="primary-button" id="searchButton">
+                <span class="icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                </span>
+                Search
+              </button>
+            </div>
+          </section>
+
+          <section class="panel results-panel" aria-labelledby="resultsHeading">
+            <div class="panel-header">
+              <div>
+                <h2 id="resultsHeading">Ranked resume matches</h2>
+                <p id="resultsSummary">Top 5 candidates from 842 indexed resumes.</p>
+              </div>
+              <button class="secondary-button" id="rerankButton">
+                <span class="icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M3 6h18"></path><path d="M7 12h10"></path><path d="M10 18h4"></path></svg>
+                </span>
+                Rerank
+              </button>
+            </div>
+            <div class="result-list" id="resultList"></div>
+          </section>
+        </div>
+
+        <aside class="panel chat-panel" aria-labelledby="chatHeading">
+          <div class="panel-header">
+            <div>
+              <h2 id="chatHeading">Chat over results</h2>
+              <p>Answers use the current ranked candidate set.</p>
+            </div>
+          </div>
+          <div class="chat-context" id="chatContext"></div>
+          <div class="messages" id="messages"></div>
+          <form class="chat-input" id="chatForm">
+            <input id="chatInput" type="text" placeholder="Ask about the shortlisted resumes" autocomplete="off">
+            <button class="primary-button" type="submit" aria-label="Send message">
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"></path><path d="M22 2 11 13"></path></svg>
+              </span>
+              Send
+            </button>
+          </form>
+        </aside>
+      </section>
+
+      <section class="placeholder" id="uploadsView">
+        <div>
+          <h2>Resume uploads</h2>
+          <p>Batch upload PDF or DOCX files, extract text, generate embeddings, and keep the original file linked from each vector record.</p>
+        </div>
+        <div class="upload-zone">
+          <div>
+            <strong>Drop resumes here</strong>
+            <p>Prototype state only. The final app will show parsing, profile extraction, and Chroma indexing progress.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="placeholder" id="resumesView">
+        <div>
+          <h2>Resume library</h2>
+          <p>Indexed profiles, source files, extracted skills, and processing status will be searchable here.</p>
+        </div>
+      </section>
+
+      <section class="placeholder" id="chatsView">
+        <div>
+          <h2>Saved chats</h2>
+          <p>Recruiters will return to previous search sessions, prompts, answers, and selected candidates here.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="candidateDrawer" aria-hidden="true" aria-label="Candidate detail">
+    <div class="drawer-header">
+      <div class="drawer-title-row">
+        <div>
+          <h2 id="drawerName">Candidate</h2>
+          <p id="drawerRole">Role summary</p>
+        </div>
+        <button class="icon-button" id="closeDrawer" aria-label="Close candidate detail">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+          </span>
+        </button>
+      </div>
+      <div class="tags" id="drawerTags"></div>
+    </div>
+    <div class="drawer-body">
+      <section class="section">
+        <h3>Core profile</h3>
+        <div class="profile-grid" id="drawerProfile"></div>
+      </section>
+      <section class="section">
+        <h3>Match reasons</h3>
+        <ul class="reason-list" id="drawerReasons"></ul>
+      </section>
+      <section class="section">
+        <h3>Source snippets</h3>
+        <ul class="snippet-list" id="drawerSnippets"></ul>
+      </section>
+      <button class="secondary-button" id="fileButton">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path><path d="M14 2v5h5"></path></svg>
+        </span>
+        Open original resume file
+      </button>
+    </div>
+  </aside>
+
+  <script>
+    const candidates = [
+      {
+        id: "r-1042",
+        name: "Linh Tran",
+        title: "Senior Full-stack Engineer",
+        location: "Ho Chi Minh City, Vietnam",
+        language: "VI + EN",
+        score: 94,
+        experience: "7 years",
+        education: "B.S. Computer Science",
+        file: "resumes/linh-tran-fullstack.pdf",
+        email: "linh.tran@example.com",
+        skills: ["FastAPI", "Angular", "LangChain", "RAG", "AWS", "PostgreSQL"],
+        reasons: [
+          "Built a multilingual document retrieval assistant using FastAPI, LangChain, OpenAI embeddings, and Chroma.",
+          "Led Angular migration for a recruiter operations dashboard used by 60 internal users.",
+          "Has production AWS deployment experience with containerized Python services."
+        ],
+        snippets: [
+          "Designed a RAG pipeline for HR documents with chunk metadata pointing back to original PDF files.",
+          "Phat trien dashboard Angular cho doi ngu tuyen dung, toi uu thao tac tim kiem ung vien.",
+          "Implemented FastAPI services with async workers for parsing and embedding document batches."
+        ]
+      },
+      {
+        id: "r-0887",
+        name: "Miguel Santos",
+        title: "AI Platform Engineer",
+        location: "Singapore",
+        language: "ES + EN",
+        score: 89,
+        experience: "6 years",
+        education: "M.S. Data Engineering",
+        file: "resumes/miguel-santos-ai-platform.docx",
+        email: "miguel.santos@example.com",
+        skills: ["Python", "LangChain", "Vector Search", "Docker", "Kubernetes", "Azure"],
+        reasons: [
+          "Strong vector search and AI platform background with production retrieval systems.",
+          "Good cloud and container experience for local-to-cloud MVP evolution.",
+          "Less direct Angular experience than the top candidate."
+        ],
+        snippets: [
+          "Built embedding pipelines for multilingual support tickets and recruiter notes.",
+          "Experiencia creando servicios Python para busqueda semantica y evaluacion de relevancia.",
+          "Operated containerized AI services with queue-based ingestion and observability."
+        ]
+      },
+      {
+        id: "r-0619",
+        name: "Aisha Rahman",
+        title: "Full-stack Product Engineer",
+        location: "Remote",
+        language: "EN",
+        score: 86,
+        experience: "8 years",
+        education: "B.Eng. Software Engineering",
+        file: "resumes/aisha-rahman-product-engineer.pdf",
+        email: "aisha.rahman@example.com",
+        skills: ["Angular", "FastAPI", "UX Systems", "PostgreSQL", "CI/CD"],
+        reasons: [
+          "Deep Angular and FastAPI delivery experience for internal business tools.",
+          "Strong product sense and UX systems work for recruiter-facing workflows.",
+          "Needs ramp-up on LangChain-specific orchestration."
+        ],
+        snippets: [
+          "Delivered an internal talent analytics tool with Angular, FastAPI, PostgreSQL, and role-based access.",
+          "Partnered with recruiters to reduce candidate review time through better filters and profile summaries.",
+          "Maintained CI/CD pipelines and cloud deployment scripts for Python services."
+        ]
+      },
+      {
+        id: "r-0733",
+        name: "Minh Pham",
+        title: "Backend Engineer, Search",
+        location: "Da Nang, Vietnam",
+        language: "VI",
+        score: 81,
+        experience: "5 years",
+        education: "B.S. Information Systems",
+        file: "resumes/minh-pham-search.pdf",
+        email: "minh.pham@example.com",
+        skills: ["FastAPI", "Elasticsearch", "Embeddings", "Redis", "SQLite"],
+        reasons: [
+          "Relevant backend and retrieval experience with text search and embeddings.",
+          "Good fit for indexing and API implementation work.",
+          "Limited frontend experience compared with other candidates."
+        ],
+        snippets: [
+          "Xay dung API tim kiem ho so ung vien dua tren tu khoa, metadata va diem phu hop.",
+          "Implemented embedding-based deduplication for candidate documents.",
+          "Created FastAPI endpoints for document ingestion, status tracking, and search result pagination."
+        ]
+      },
+      {
+        id: "r-0520",
+        name: "Priya Nair",
+        title: "Machine Learning Engineer",
+        location: "Bengaluru, India",
+        language: "EN + HI",
+        score: 78,
+        experience: "6 years",
+        education: "M.Tech. AI",
+        file: "resumes/priya-nair-ml-engineer.docx",
+        email: "priya.nair@example.com",
+        skills: ["Embeddings", "Evaluation", "Python", "ML Ops", "Prompting"],
+        reasons: [
+          "Strong embedding evaluation and relevance measurement background.",
+          "Can help improve matching quality and test coverage.",
+          "Less direct Angular and recruiter app experience."
+        ],
+        snippets: [
+          "Developed retrieval evaluation sets for multilingual enterprise document search.",
+          "Improved semantic search precision through query expansion and reranking experiments.",
+          "Built Python ML services with model monitoring and offline evaluation workflows."
+        ]
+      }
+    ];
+
+    const state = {
+      currentResults: [...candidates],
+      selectedId: candidates[0].id
+    };
+
+    const icons = {
+      open: '<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg></span>'
+    };
+
+    const resultList = document.querySelector("#resultList");
+    const messages = document.querySelector("#messages");
+    const chatContext = document.querySelector("#chatContext");
+    const drawer = document.querySelector("#candidateDrawer");
+    const backdrop = document.querySelector("#drawerBackdrop");
+
+    function tagMarkup(skills) {
+      return skills.slice(0, 6).map((skill, index) => {
+        const cls = index < 3 ? "tag must" : "tag";
+        return `<span class="${cls}">${skill}</span>`;
+      }).join("");
+    }
+
+    function renderResults(results) {
+      resultList.innerHTML = results.map((candidate, index) => `
+        <button class="candidate ${candidate.id === state.selectedId ? "active" : ""}" data-candidate-id="${candidate.id}">
+          <div class="rank">${index + 1}</div>
+          <div class="candidate-main">
+            <div class="candidate-title">
+              <strong>${candidate.name}</strong>
+              <span class="small-pill">${candidate.experience}</span>
+            </div>
+            <p class="role-line">${candidate.title} - ${candidate.location}</p>
+            <div class="tags">${tagMarkup(candidate.skills)}</div>
+            <p class="evidence">${candidate.reasons[0]}</p>
+          </div>
+          <div class="candidate-score">
+            <div>
+              <div class="score">${candidate.score}%</div>
+              <div class="score-label">match</div>
+            </div>
+            <span class="language">${candidate.language}</span>
+          </div>
+        </button>
+      `).join("");
+
+      document.querySelector("#resultsSummary").textContent = `Top ${results.length} candidates from 842 indexed resumes.`;
+      renderChatContext(results);
+    }
+
+    function renderChatContext(results) {
+      chatContext.innerHTML = results.slice(0, 4).map((candidate) =>
+        `<span class="small-pill">${candidate.name} ${candidate.score}%</span>`
+      ).join("");
+    }
+
+    function openDrawer(candidate) {
+      state.selectedId = candidate.id;
+      renderResults(state.currentResults);
+
+      document.querySelector("#drawerName").textContent = candidate.name;
+      document.querySelector("#drawerRole").textContent = `${candidate.title} - ${candidate.location}`;
+      document.querySelector("#drawerTags").innerHTML = tagMarkup(candidate.skills);
+      document.querySelector("#drawerProfile").innerHTML = `
+        <div class="metric"><span>Email</span><strong>${candidate.email}</strong></div>
+        <div class="metric"><span>Experience</span><strong>${candidate.experience}</strong></div>
+        <div class="metric"><span>Education</span><strong>${candidate.education}</strong></div>
+        <div class="metric"><span>Language</span><strong>${candidate.language}</strong></div>
+        <div class="metric"><span>Vector metadata</span><strong>${candidate.id}</strong></div>
+        <div class="metric"><span>File pointer</span><strong>${candidate.file}</strong></div>
+      `;
+      document.querySelector("#drawerReasons").innerHTML = candidate.reasons.map((reason) => `<li>${reason}</li>`).join("");
+      document.querySelector("#drawerSnippets").innerHTML = candidate.snippets.map((snippet, index) => `<li><strong>Snippet ${index + 1}:</strong> ${snippet}</li>`).join("");
+      document.querySelector("#fileButton").innerHTML = `${icons.open} Open ${candidate.file}`;
+
+      drawer.classList.add("open");
+      backdrop.classList.add("open");
+      drawer.setAttribute("aria-hidden", "false");
+    }
+
+    function closeDrawer() {
+      drawer.classList.remove("open");
+      backdrop.classList.remove("open");
+      drawer.setAttribute("aria-hidden", "true");
+    }
+
+    function performSearch() {
+      const query = document.querySelector("#queryInput").value.toLowerCase();
+      const minScore = Number(document.querySelector("#scoreFilter").value);
+      const boostAngular = query.includes("angular") ? 2 : 0;
+      const boostLangChain = query.includes("langchain") || query.includes("rag") ? 2 : 0;
+
+      state.currentResults = candidates
+        .map((candidate) => {
+          let adjusted = candidate.score;
+          if (candidate.skills.includes("Angular")) adjusted += boostAngular;
+          if (candidate.skills.includes("LangChain") || candidate.skills.includes("RAG")) adjusted += boostLangChain;
+          if (query.includes("backend") && candidate.title.toLowerCase().includes("backend")) adjusted += 5;
+          if (query.includes("ml") || query.includes("evaluation")) {
+            if (candidate.skills.includes("Evaluation") || candidate.skills.includes("ML Ops")) adjusted += 7;
+          }
+          return { ...candidate, score: Math.min(98, adjusted) };
+        })
+        .filter((candidate) => candidate.score >= minScore)
+        .sort((a, b) => b.score - a.score);
+
+      state.selectedId = state.currentResults[0]?.id || null;
+      renderResults(state.currentResults);
+      addAssistantMessage(
+        `I found ${state.currentResults.length} resumes above the selected threshold. The strongest matches combine API delivery, retrieval systems, and recruiter workflow experience.`,
+        state.currentResults.slice(0, 3)
+      );
+    }
+
+    function addUserMessage(text) {
+      const node = document.createElement("div");
+      node.className = "message user";
+      node.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>`;
+      messages.appendChild(node);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function addAssistantMessage(text, citedCandidates) {
+      const citations = citedCandidates.map((candidate) =>
+        `<button class="citation" data-candidate-id="${candidate.id}">${candidate.name}</button>`
+      ).join("");
+      const node = document.createElement("div");
+      node.className = "message assistant";
+      node.innerHTML = `<div class="bubble">${text}</div><div class="citations">${citations}</div>`;
+      messages.appendChild(node);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function generateChatAnswer(question) {
+      const top = state.currentResults[0];
+      const second = state.currentResults[1];
+      if (!top) {
+        return {
+          text: "There are no current results in scope. Run a search first so I can answer from the indexed resumes.",
+          cites: []
+        };
+      }
+
+      const lower = question.toLowerCase();
+      if (lower.includes("why") || lower.includes("best")) {
+        return {
+          text: `${top.name} is the strongest current match because the resume shows direct FastAPI, Angular, and retrieval pipeline experience. ${second ? `${second.name} is also strong on AI platform and vector search work.` : ""}`,
+          cites: state.currentResults.slice(0, 2)
+        };
+      }
+      if (lower.includes("risk") || lower.includes("gap")) {
+        return {
+          text: `The main gap is uneven frontend depth. ${top.name} is balanced across backend, Angular, and RAG, while some other candidates are stronger in retrieval but lighter on Angular delivery.`,
+          cites: state.currentResults.slice(0, 3)
+        };
+      }
+      return {
+        text: `Across the current results, the best evidence points to ${top.name} for full-stack AI app delivery. I would shortlist ${state.currentResults.slice(0, 3).map((candidate) => candidate.name).join(", ")} for recruiter review.`,
+        cites: state.currentResults.slice(0, 3)
+      };
+    }
+
+    function escapeHtml(text) {
+      return text.replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      }[char]));
+    }
+
+    document.querySelector("#searchButton").addEventListener("click", performSearch);
+    document.querySelector("#rerankButton").addEventListener("click", performSearch);
+
+    resultList.addEventListener("click", (event) => {
+      const target = event.target.closest("[data-candidate-id]");
+      if (!target) return;
+      const candidate = state.currentResults.find((item) => item.id === target.dataset.candidateId);
+      if (candidate) openDrawer(candidate);
+    });
+
+    messages.addEventListener("click", (event) => {
+      const target = event.target.closest("[data-candidate-id]");
+      if (!target) return;
+      const candidate = candidates.find((item) => item.id === target.dataset.candidateId);
+      if (candidate) openDrawer(candidate);
+    });
+
+    document.querySelector("#closeDrawer").addEventListener("click", closeDrawer);
+    backdrop.addEventListener("click", closeDrawer);
+
+    document.querySelector("#chatForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const input = document.querySelector("#chatInput");
+      const question = input.value.trim();
+      if (!question) return;
+      addUserMessage(question);
+      const answer = generateChatAnswer(question);
+      window.setTimeout(() => addAssistantMessage(answer.text, answer.cites), 220);
+      input.value = "";
+    });
+
+    document.querySelectorAll(".nav-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        const view = button.dataset.view;
+        document.querySelectorAll(".nav-button").forEach((navButton) => navButton.classList.remove("active"));
+        button.classList.add("active");
+        document.querySelectorAll(".placeholder").forEach((panel) => panel.classList.remove("active"));
+        document.querySelector("#searchView").classList.toggle("hidden", view !== "search");
+
+        const titles = {
+          search: ["Search workspace", "Match a role prompt against the indexed resume collection."],
+          uploads: ["Resume uploads", "Batch upload and index PDF/DOCX resumes."],
+          resumes: ["Resume library", "Review indexed profiles and original source files."],
+          chats: ["Saved chats", "Return to previous recruiter search sessions."]
+        };
+
+        document.querySelector("#pageTitle").textContent = titles[view][0];
+        document.querySelector("#pageSubtitle").textContent = titles[view][1];
+
+        if (view !== "search") {
+          document.querySelector(`#${view}View`).classList.add("active");
+        }
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeDrawer();
+    });
+
+    renderResults(state.currentResults);
+    addAssistantMessage(
+      "I am ready to compare the current JD against indexed resumes. The chat scope is the ranked result set shown on the left.",
+      candidates.slice(0, 3)
+    );
+  </script>
+</body>
+</html>

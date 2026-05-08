@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Runtime data and user uploads
+src/api/data/
+
+# Logs
+*.log
+
+# Editor and OS noise
+**/.vscode/*
+!**/.vscode/extensions.json
+.DS_Store
+Thumbs.db
