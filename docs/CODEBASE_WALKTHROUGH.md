@@ -330,7 +330,49 @@ Under the hood:
 
 This is why Chroma metadata and SQLite metadata both preserve the original file reference.
 
-## 9. Business Flow 6: Recruiter Chats Over Current Results
+## 9. Business Flow 6: Recruiter Manages The Resume Library
+
+```mermaid
+flowchart TD
+    A["User opens Resume library"] --> B["Angular renders resumes from /api/resumes"]
+    B --> C["User selects one or more rows"]
+    C --> D{"Delete action"}
+    D --> E["Single delete: DELETE /api/resumes/{id}"]
+    D --> F["Bulk delete: POST /api/resumes/bulk-delete"]
+    E --> G["delete_resume_record"]
+    F --> H["Validate all selected resumes belong to user"]
+    H --> G
+    G --> I["Delete vectors, stored files, and SQLite rows"]
+    I --> J["Angular removes deleted rows and clears selection"]
+```
+
+Frontend methods:
+
+- `toggleResumeSelection()` and `toggleAllResumeSelection()` in `app.component.ts`
+- `deleteResume()` in `app.component.ts`
+- `deleteSelectedResumes()` in `app.component.ts`
+- `removeDeletedResumes()` in `app.component.ts`
+
+Backend handlers and schemas:
+
+- `delete_resume()` handles `DELETE /api/resumes/{resume_id}`.
+- `bulk_delete_resumes()` handles `POST /api/resumes/bulk-delete`.
+- `delete_resume_record()` is the shared cleanup helper.
+- `ResumeBulkDeleteRequest` accepts `resume_ids`.
+- `ResumeBulkDeleteResponse` returns `deleted_ids`.
+
+Under the hood:
+
+1. The Resume library view uses `selectedResumeIds` to track checked rows.
+2. The select-all checkbox selects or clears every loaded resume row and uses an indeterminate state for partial selection.
+3. Browser confirmation runs before single or bulk delete.
+4. Single delete calls the existing `DELETE /api/resumes/{id}` endpoint.
+5. Bulk delete sends all selected IDs to `/api/resumes/bulk-delete`.
+6. Bulk delete is all-or-nothing: if any requested resume is missing or belongs to another user, the backend returns `404` and deletes none.
+7. Successful deletes remove Chroma vectors, stored original files, and SQLite rows through the same helper.
+8. Angular removes deleted resumes from `resumes`, clears deleted IDs from `selectedResumeIds`, and removes deleted candidates from current search results.
+
+## 10. Business Flow 7: Recruiter Chats Over Current Results
 
 ```mermaid
 sequenceDiagram
@@ -381,7 +423,7 @@ If a chat session has no linked search:
 - The backend searches vectors using the chat message as the query.
 - It then answers from that newly retrieved context.
 
-## 10. Backend Call Graph
+## 11. Backend Call Graph
 
 ```mermaid
 flowchart TD
@@ -410,7 +452,7 @@ flowchart TD
 
 `main.py` is the orchestration layer. It should stay thin over time. As features grow, heavy logic should move into service modules rather than being added directly to route handlers.
 
-## 11. Frontend State Model
+## 12. Frontend State Model
 
 `app.component.ts` uses Angular signals for app state:
 
@@ -420,11 +462,13 @@ flowchart TD
 | `user` | Authenticated user profile |
 | `activeView` | Current screen: search, uploads, resumes, chats |
 | `resumes` | Resume library loaded from `/api/resumes` |
+| `selectedResumeIds` | Checked resume IDs in the Resume library |
 | `results` | Latest ranked search results |
 | `selectedResult` | Candidate shown in the detail drawer |
 | `messages` | Current chat messages |
 | `busy` | Shared loading state for search/chat/auth |
 | `uploadBusy` | Upload-specific loading state |
+| `deleteBusy` | Resume delete loading state |
 | `latestSearchSessionId` | Search session used to scope chat |
 | `chatSessionId` | Current backend chat session |
 
@@ -445,8 +489,9 @@ Examples:
 - Upload button calls `uploadSelectedFiles()`, then refreshes `resumes`.
 - Search button calls `runSearch()`, then updates `results`, `selectedResult`, and `messages`.
 - Chat form calls `sendChat()`, then appends the assistant message.
+- Resume delete buttons call `deleteResume()` or `deleteSelectedResumes()`, then remove deleted rows from local signals.
 
-## 12. Data Ownership And Persistence
+## 13. Data Ownership And Persistence
 
 ```mermaid
 flowchart TD
@@ -461,14 +506,15 @@ flowchart TD
 
 SQLite is the source of truth for app entities. ChromaDB is the search index. Filesystem storage is the source of truth for the original uploaded document.
 
-When deleting a resume:
+When deleting resumes:
 
-1. The backend validates ownership.
-2. It deletes Chroma vectors for `resume_id`.
-3. It deletes the stored file.
-4. It deletes the SQLite resume row.
+1. The backend validates ownership for the single resume or the full bulk-delete ID set.
+2. Bulk delete returns `404` before any cleanup if one requested ID is missing or owned by another user.
+3. It deletes Chroma vectors for each `resume_id`.
+4. It deletes the stored file.
+5. It deletes the SQLite resume row.
 
-## 13. Important Implementation Details
+## 14. Important Implementation Details
 
 ### OpenAI Is Required
 
@@ -533,7 +579,7 @@ This is an MVP-friendly display score, not a calibrated hiring score.
 
 Chat does not search the entire database by default. It uses the latest `SearchSession.results_json` so follow-up answers are scoped to what the recruiter is reviewing.
 
-## 14. Where To Extend Next
+## 15. Where To Extend Next
 
 Practical next backend improvements:
 

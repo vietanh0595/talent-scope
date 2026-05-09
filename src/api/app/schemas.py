@@ -40,6 +40,14 @@ class ResumeRead(BaseModel):
     created_at: datetime
 
 
+class ResumeBulkDeleteRequest(BaseModel):
+    resume_ids: list[int] = Field(min_length=1)
+
+
+class ResumeBulkDeleteResponse(BaseModel):
+    deleted_ids: list[int]
+
+
 class SearchRequest(BaseModel):
     query: str = Field(min_length=3)
     top_k: int = Field(default=5, ge=1, le=20)

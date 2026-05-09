@@ -21,6 +21,8 @@ from .schemas import (
     ChatSessionCreate,
     ChatSessionRead,
     Citation,
+    ResumeBulkDeleteRequest,
+    ResumeBulkDeleteResponse,
     ResumeRead,
     SearchRequest,
     SearchResponse,
@@ -169,6 +171,14 @@ def extract_and_index_resume(resume: Resume) -> None:
     resume.error_message = None
 
 
+def delete_resume_record(resume: Resume, db: Session) -> None:
+    delete_resume_vectors(resume.id)
+    path = Path(resume.stored_path)
+    if path.exists() and path.is_file():
+        path.unlink()
+    db.delete(resume)
+
+
 @app.get("/api/health")
 def health() -> dict:
     return {
@@ -283,6 +293,27 @@ def get_resume(
     return resume_to_read(resume)
 
 
+@app.post("/api/resumes/bulk-delete", response_model=ResumeBulkDeleteResponse)
+def bulk_delete_resumes(
+    payload: ResumeBulkDeleteRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ResumeBulkDeleteResponse:
+    resume_ids = list(dict.fromkeys(payload.resume_ids))
+    resumes = (
+        db.query(Resume)
+        .filter(Resume.owner_id == current_user.id, Resume.id.in_(resume_ids))
+        .all()
+    )
+    if {resume.id for resume in resumes} != set(resume_ids):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume not found")
+
+    for resume in resumes:
+        delete_resume_record(resume, db)
+    db.commit()
+    return ResumeBulkDeleteResponse(deleted_ids=resume_ids)
+
+
 @app.post("/api/resumes/{resume_id}/reprocess", response_model=ResumeRead)
 def reprocess_resume(
     resume_id: int,
@@ -336,11 +367,7 @@ def delete_resume(
     resume = db.get(Resume, resume_id)
     if resume is None or resume.owner_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume not found")
-    delete_resume_vectors(resume.id)
-    path = Path(resume.stored_path)
-    if path.exists() and path.is_file():
-        path.unlink()
-    db.delete(resume)
+    delete_resume_record(resume, db)
     db.commit()
 
 

@@ -352,6 +352,14 @@ select {
   outline: none;
 }
 
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  padding: 0;
+  accent-color: var(--teal);
+}
+
 textarea:focus,
 input:focus,
 select:focus {
@@ -368,6 +376,7 @@ select:focus {
 
 .primary-button,
 .secondary-button,
+.danger-button,
 .icon-button,
 .text-button {
   height: 38px;
@@ -387,7 +396,8 @@ select:focus {
 }
 
 .primary-button:disabled,
-.secondary-button:disabled {
+.secondary-button:disabled,
+.danger-button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -401,6 +411,19 @@ select:focus {
   background: white;
   color: #26302d;
   padding: 0 12px;
+}
+
+.danger-button {
+  border: 1px solid rgba(185, 65, 65, 0.28);
+  background: var(--red-soft);
+  color: var(--red);
+  padding: 0 12px;
+  font-weight: 700;
+}
+
+.danger-button:hover:not(:disabled) {
+  border-color: rgba(185, 65, 65, 0.48);
+  background: #fbdada;
 }
 
 .text-button {
@@ -799,6 +822,57 @@ select:focus {
   border-bottom: 1px solid var(--line);
 }
 
+.library-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.check-control,
+.row-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.check-control {
+  min-height: 38px;
+}
+
+.row-check {
+  padding-top: 3px;
+}
+
+.bulk-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #fbfcfc;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.library-resume-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.library-resume-row.selected {
+  background: #f7fbfa;
+}
+
+.resume-main {
+  min-width: 0;
+}
+
 .resume-row:last-child {
   border-bottom: 0;
 }
@@ -812,6 +886,8 @@ select:focus {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .status-chip {
@@ -987,6 +1063,11 @@ select:focus {
     justify-content: start;
   }
 
+  .library-controls,
+  .bulk-actions {
+    justify-content: start;
+  }
+
   .filters {
     grid-template-columns: 1fr;
   }
@@ -998,6 +1079,15 @@ select:focus {
   .candidate-score {
     grid-column: 2;
     text-align: left;
+  }
+
+  .library-resume-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .library-resume-row .resume-actions {
+    grid-column: 2;
+    justify-content: start;
   }
 }
 

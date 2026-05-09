@@ -247,10 +247,36 @@
               <h2>Resume library</h2>
               <p>Indexed profiles and retained original files.</p>
             </div>
-            <button class="secondary-button" type="button" (click)="loadResumes()">Refresh</button>
+            <div class="library-controls">
+              <label class="check-control" *ngIf="resumes().length">
+                <input
+                  type="checkbox"
+                  [checked]="allResumesSelected()"
+                  [indeterminate]="someResumesSelected()"
+                  [disabled]="deleteBusy()"
+                  (change)="toggleAllResumeSelection($event)"
+                >
+                <span>Select all</span>
+              </label>
+              <button class="secondary-button" type="button" (click)="loadResumes()" [disabled]="deleteBusy()">Refresh</button>
+            </div>
           </div>
-          <div class="resume-row" *ngFor="let resume of resumes()">
-            <div>
+          <div class="bulk-actions" *ngIf="selectedResumeCount()">
+            <span>{{ selectedResumeCount() }} selected</span>
+            <button class="danger-button" type="button" [disabled]="deleteBusy()" (click)="deleteSelectedResumes()">
+              {{ deleteBusy() ? 'Deleting' : 'Delete selected' }}
+            </button>
+          </div>
+          <div class="resume-row library-resume-row" [class.selected]="isResumeSelected(resume.id)" *ngFor="let resume of resumes()">
+            <label class="row-check" [attr.aria-label]="'Select ' + (resume.candidate_name || resume.original_filename)">
+              <input
+                type="checkbox"
+                [checked]="isResumeSelected(resume.id)"
+                [disabled]="deleteBusy()"
+                (change)="toggleResumeSelection(resume.id, $event)"
+              >
+            </label>
+            <div class="resume-main">
               <strong>{{ resume.candidate_name || resume.original_filename }}</strong>
               <p>{{ resume.summary || resume.error_message || 'Profile metadata will appear after indexing.' }}</p>
               <div class="tags">
@@ -268,6 +294,9 @@
                 {{ reprocessingResumeId() === resume.id ? 'Reprocessing' : 'Reprocess AI' }}
               </button>
               <button class="secondary-button" type="button" [disabled]="resume.status !== 'indexed'" (click)="openResumeFile(resume.file_url)">Open file</button>
+              <button class="danger-button" type="button" [disabled]="deleteBusy()" (click)="deleteResume(resume)">
+                {{ deleteBusy() ? 'Deleting' : 'Delete' }}
+              </button>
             </div>
           </div>
           <div class="empty-state" *ngIf="!resumes().length">

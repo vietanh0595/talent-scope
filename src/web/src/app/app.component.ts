@@ -34,6 +34,10 @@ interface ResumeRead {
   created_at: string;
 }
 
+interface ResumeBulkDeleteResponse {
+  deleted_ids: number[];
+}
+
 interface SearchResult {
   resume_id: number;
   candidate_name: string;
@@ -96,9 +100,11 @@ export class AppComponent {
   readonly results = signal<SearchResult[]>([]);
   readonly selectedResult = signal<SearchResult | null>(null);
   readonly messages = signal<ChatMessage[]>([]);
+  readonly selectedResumeIds = signal<Set<number>>(new Set<number>());
   readonly busy = signal(false);
   readonly chatBusy = signal(false);
   readonly uploadBusy = signal(false);
+  readonly deleteBusy = signal(false);
   readonly reprocessingResumeId = signal<number | null>(null);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
@@ -116,6 +122,12 @@ export class AppComponent {
 
   readonly indexedCount = computed(() => this.resumes().filter((resume) => resume.status === 'indexed').length);
   readonly failedCount = computed(() => this.resumes().filter((resume) => resume.status === 'failed').length);
+  readonly selectedResumeCount = computed(() => this.selectedResumeIds().size);
+  readonly allResumesSelected = computed(() => {
+    const resumes = this.resumes();
+    return resumes.length > 0 && resumes.every((resume) => this.selectedResumeIds().has(resume.id));
+  });
+  readonly someResumesSelected = computed(() => this.selectedResumeCount() > 0 && !this.allResumesSelected());
 
   constructor(private readonly http: HttpClient) {
     if (this.token()) {
@@ -174,6 +186,7 @@ export class AppComponent {
     this.token.set(null);
     this.user.set(null);
     this.resumes.set([]);
+    this.selectedResumeIds.set(new Set<number>());
     this.results.set([]);
     this.messages.set([]);
     this.selectedResult.set(null);
@@ -234,6 +247,7 @@ export class AppComponent {
         })
       );
       this.resumes.set(resumes);
+      this.pruneResumeSelection(resumes);
     } catch (error) {
       this.handleError(error, 'Could not load resumes.');
     }
@@ -366,6 +380,86 @@ export class AppComponent {
     }
   }
 
+  isResumeSelected(resumeId: number): boolean {
+    return this.selectedResumeIds().has(resumeId);
+  }
+
+  toggleResumeSelection(resumeId: number, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.selectedResumeIds.update((selectedIds) => {
+      const next = new Set(selectedIds);
+      if (checked) {
+        next.add(resumeId);
+      } else {
+        next.delete(resumeId);
+      }
+      return next;
+    });
+  }
+
+  toggleAllResumeSelection(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.selectedResumeIds.set(checked ? new Set(this.resumes().map((resume) => resume.id)) : new Set<number>());
+  }
+
+  async deleteResume(resume: ResumeRead): Promise<void> {
+    if (this.deleteBusy()) {
+      return;
+    }
+
+    const label = resume.candidate_name || resume.original_filename;
+    if (!window.confirm(`Delete ${label}? This permanently removes the resume record, vectors, and stored file.`)) {
+      return;
+    }
+
+    this.deleteBusy.set(true);
+    this.clearMessages();
+    try {
+      await firstValueFrom(
+        this.http.delete<void>(`${this.apiBase}/resumes/${resume.id}`, {
+          headers: this.authHeaders()
+        })
+      );
+      this.removeDeletedResumes([resume.id]);
+      this.notice.set(`Deleted ${label}.`);
+    } catch (error) {
+      this.handleError(error, 'Could not delete resume.');
+    } finally {
+      this.deleteBusy.set(false);
+    }
+  }
+
+  async deleteSelectedResumes(): Promise<void> {
+    const resumeIds = Array.from(this.selectedResumeIds());
+    if (!resumeIds.length || this.deleteBusy()) {
+      return;
+    }
+
+    const label = resumeIds.length === 1 ? '1 selected resume' : `${resumeIds.length} selected resumes`;
+    if (!window.confirm(`Delete ${label}? This permanently removes their records, vectors, and stored files.`)) {
+      return;
+    }
+
+    this.deleteBusy.set(true);
+    this.clearMessages();
+    try {
+      const response = await firstValueFrom(
+        this.http.post<ResumeBulkDeleteResponse>(
+          `${this.apiBase}/resumes/bulk-delete`,
+          { resume_ids: resumeIds },
+          { headers: this.authHeaders() }
+        )
+      );
+      this.removeDeletedResumes(response.deleted_ids);
+      const deletedCount = response.deleted_ids.length;
+      this.notice.set(`Deleted ${deletedCount} selected resume${deletedCount === 1 ? '' : 's'}.`);
+    } catch (error) {
+      this.handleError(error, 'Could not delete selected resumes.');
+    } finally {
+      this.deleteBusy.set(false);
+    }
+  }
+
   resultFromCitation(citation: Citation): SearchResult | null {
     return this.results().find((result) => result.resume_id === citation.resume_id) ?? null;
   }
@@ -442,6 +536,37 @@ export class AppComponent {
   private clearMessages(): void {
     this.error.set(null);
     this.notice.set(null);
+  }
+
+  private pruneResumeSelection(resumes: ResumeRead[]): void {
+    const availableIds = new Set(resumes.map((resume) => resume.id));
+    this.selectedResumeIds.update((selectedIds) => {
+      const next = new Set<number>();
+      for (const resumeId of selectedIds) {
+        if (availableIds.has(resumeId)) {
+          next.add(resumeId);
+        }
+      }
+      return next;
+    });
+  }
+
+  private removeDeletedResumes(resumeIds: number[]): void {
+    const deletedIds = new Set(resumeIds);
+    this.resumes.update((items) => items.filter((item) => !deletedIds.has(item.id)));
+    this.selectedResumeIds.update((selectedIds) => {
+      const next = new Set(selectedIds);
+      for (const resumeId of deletedIds) {
+        next.delete(resumeId);
+      }
+      return next;
+    });
+
+    const nextResults = this.results().filter((result) => !deletedIds.has(result.resume_id));
+    this.results.set(nextResults);
+    if (this.selectedResult() && deletedIds.has(this.selectedResult()!.resume_id)) {
+      this.selectedResult.set(nextResults[0] ?? null);
+    }
   }
 
   private handleError(error: unknown, fallback: string): void {
