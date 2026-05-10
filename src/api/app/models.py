@@ -44,6 +44,7 @@ class Resume(Base):
     education: Mapped[str | None] = mapped_column(String(255), nullable=True)
     recent_roles_json: Mapped[str] = mapped_column(Text, default="[]")
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ai_context_json: Mapped[str | None] = mapped_column(Text, nullable=True, default="{}")
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

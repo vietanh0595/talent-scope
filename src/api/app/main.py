@@ -139,6 +139,95 @@ def citations_from_results(results: list[dict]) -> list[Citation]:
     ]
 
 
+def _as_string_list(value) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    cleaned: list[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            continue
+        normalized = " ".join(item.split()).strip()
+        if normalized and normalized not in cleaned:
+            cleaned.append(normalized)
+    return cleaned
+
+
+def _has_profile_context(value: dict) -> bool:
+    if not isinstance(value, dict):
+        return False
+    if isinstance(value.get("overview"), str) and value["overview"].strip():
+        return True
+    return any(
+        _as_string_list(value.get(field))
+        for field in (
+            "target_roles",
+            "core_skills",
+            "domain_experience",
+            "notable_projects",
+            "seniority_signals",
+            "potential_gaps",
+        )
+    )
+
+
+def fallback_profile_context_from_result(item: dict) -> dict:
+    role = item.get("role")
+    target_roles = [role] if isinstance(role, str) and role and role != "Candidate profile" else []
+    years_experience = item.get("years_experience")
+    seniority_signals = [years_experience] if isinstance(years_experience, str) and years_experience else []
+    return {
+        "overview": item.get("summary") if isinstance(item.get("summary"), str) else None,
+        "target_roles": target_roles,
+        "core_skills": _as_string_list(item.get("skills"))[:6],
+        "domain_experience": [],
+        "notable_projects": [],
+        "seniority_signals": seniority_signals,
+        "potential_gaps": [],
+    }
+
+
+def profile_context_for_resume(resume: Resume, item: dict) -> dict:
+    cached_context = json_loads(resume.ai_context_json, {})
+    if isinstance(cached_context, dict) and _has_profile_context(cached_context):
+        return cached_context
+
+    recent_roles = json_loads(resume.recent_roles_json, [])
+    skills = json_loads(resume.skills_json, [])
+    seniority_signals = [resume.years_experience] if resume.years_experience else []
+    return {
+        "overview": resume.summary,
+        "target_roles": _as_string_list(recent_roles)[:6],
+        "core_skills": _as_string_list(skills)[:6],
+        "domain_experience": [],
+        "notable_projects": [],
+        "seniority_signals": seniority_signals,
+        "potential_gaps": [],
+    } if resume.summary or recent_roles or skills or seniority_signals else fallback_profile_context_from_result(item)
+
+
+def enrich_context_with_resume_profiles(context: list[dict], db: Session) -> list[dict]:
+    enriched: list[dict] = []
+    for item in context:
+        enriched_item = dict(item)
+        resume_id = enriched_item.get("resume_id")
+        resume = db.get(Resume, resume_id) if isinstance(resume_id, int) else None
+        if resume is None and isinstance(resume_id, str) and resume_id.isdigit():
+            resume = db.get(Resume, int(resume_id))
+
+        if resume is not None:
+            enriched_item["profile_context"] = profile_context_for_resume(resume, enriched_item)
+            if not enriched_item.get("skills"):
+                enriched_item["skills"] = json_loads(resume.skills_json, [])
+            if not enriched_item.get("years_experience"):
+                enriched_item["years_experience"] = resume.years_experience
+            if not enriched_item.get("education"):
+                enriched_item["education"] = resume.education
+        else:
+            enriched_item["profile_context"] = fallback_profile_context_from_result(enriched_item)
+        enriched.append(enriched_item)
+    return enriched
+
+
 def apply_extracted_profile(resume: Resume, parsed_text: ParsedResumeText, profile: ExtractedProfile) -> None:
     resume.extracted_text = parsed_text.text
     resume.language = profile.language
@@ -150,6 +239,7 @@ def apply_extracted_profile(resume: Resume, parsed_text: ParsedResumeText, profi
     resume.education = profile.education
     resume.recent_roles_json = json_dumps(profile.recent_roles)
     resume.summary = profile.summary
+    resume.ai_context_json = json_dumps(profile.ai_context.model_dump())
     resume.error_message = None
 
 
@@ -450,8 +540,9 @@ def add_chat_message(
         ][:5]
 
     citations = citations_from_results(context)
+    chat_context = enrich_context_with_resume_profiles(context, db)
     try:
-        answer = generate_chat_answer(payload.message, context)
+        answer = generate_chat_answer(payload.message, chat_context)
     except RuntimeError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except Exception as exc:
